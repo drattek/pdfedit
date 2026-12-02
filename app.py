@@ -51,7 +51,7 @@ BASE_DIR = Path(__file__).resolve().parent
 PLANTILLAS_DIR = BASE_DIR / "plantillas"
 
 # --- CONTROL DE VERSIONES ---
-VERSION = "2.20.3 - Responsiva Cuenta PDF con Correo y Fecha & Motor PyPDF2"
+VERSION = "2.20.4 - Auto-ajuste Coordenadas Letter/A4 + Responsiva & Motor PyPDF2"
 print(f"\n{'='*40}")
 print(f" INICIANDO SERVICIO VEGUSA - VERSIÓN: {VERSION}")
 print(f" MODO: Producción n8n (Motor Ligero PyPDF2 + Cabeceras TCP Seguras)")
@@ -266,17 +266,21 @@ def _overlay_rect_with_text(
     media = page.mediabox
     pw, ph = float(media.width), float(media.height)
 
+    # Ajuste dinámico de altura: compensa si el PDF viene en A4 (842pt) frente a Letter (792pt)
+    y_offset = (ph - 792.0) if abs(ph - 792.0) > 5.0 else 0.0
+    adj_y = rect.y + y_offset
+
     def draw_ops(c):
         if debug_outline:
             c.setStrokeColorRGB(1, 0, 0)
             c.setLineWidth(1.2)
-            c.rect(rect.x, rect.y, rect.w, rect.h, fill=False, stroke=True)
+            c.rect(rect.x, adj_y, rect.w, rect.h, fill=False, stroke=True)
             return
         c.setFillColor(white)
-        c.rect(rect.x, rect.y, rect.w, rect.h, fill=True, stroke=False)
+        c.rect(rect.x, adj_y, rect.w, rect.h, fill=True, stroke=False)
         c.setFillColor(black)
         c.setFont(font_name, font_size)
-        x, y = rect.x + 2, rect.y + rect.h - leading
+        x, y = rect.x + 2, adj_y + rect.h - leading
         max_w = rect.w - 4
         
         for line in (text or '').split("\n"):
@@ -290,8 +294,8 @@ def _overlay_rect_with_text(
                     c.drawString(x, y, cur)
                     y -= leading
                     cur = w
-                    if y < rect.y + 2: return
-            if y >= rect.y + 2:
+                    if y < adj_y + 2: return
+            if y >= adj_y + 2:
                 c.drawString(x, y, cur)
                 y -= leading
 
