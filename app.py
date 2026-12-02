@@ -51,7 +51,7 @@ BASE_DIR = Path(__file__).resolve().parent
 PLANTILLAS_DIR = BASE_DIR / "plantillas"
 
 # --- CONTROL DE VERSIONES ---
-VERSION = "2.20.4 - Auto-ajuste Coordenadas Letter/A4 + Responsiva & Motor PyPDF2"
+VERSION = "2.20.5 - Detección Dinámica de Coordenadas (FCA / Vegusa Maquinaria) + Motor PyPDF2"
 print(f"\n{'='*40}")
 print(f" INICIANDO SERVICIO VEGUSA - VERSIÓN: {VERSION}")
 print(f" MODO: Producción n8n (Motor Ligero PyPDF2 + Cabeceras TCP Seguras)")
@@ -251,6 +251,48 @@ def _make_overlay(page_width: float, page_height: float, draw_ops):
     buf.seek(0)
     return buf
 
+def _detect_dynamic_y(reader: PdfReader, page_index: int, rect: Rect, text: str) -> float:
+    """
+    Detecta la altura exacta (Y en coordenadas ReportLab) donde se encuentra el texto
+    objetivo ('FCA' o 'Vegusa Maquinaria') para compensar variaciones de plantilla
+    sin afectar otros formatos.
+    """
+    txt_upper = (text or "").strip().upper()
+    target_keywords = []
+
+    if txt_upper in ("DAP", "FCA", "EXW"):
+        target_keywords = ["FCA"]
+    elif "MSB LEON" in txt_upper:
+        target_keywords = ["VEGUSA", "MSB"]
+    else:
+        return rect.y
+
+    try:
+        temp_writer = PdfWriter()
+        temp_writer.add_page(reader.pages[page_index])
+        buf = BytesIO()
+        temp_writer.write(buf)
+        buf.seek(0)
+
+        with pdfplumber.open(buf) as pdf:
+            p = pdf.pages[0]
+            ph = float(p.height)
+            words = p.extract_words()
+
+            for kw in target_keywords:
+                for w in words:
+                    if kw in w["text"].upper():
+                        # Convertimos de coordenadas pdfplumber (arriba->abajo) a ReportLab (abajo->arriba)
+                        # Ajustamos un ligero margen de 2pt para cubrir limpiamente el texto original
+                        detected_y = ph - float(w["bottom"]) - 2.0
+                        # Validación de seguridad: solo ajustamos si está dentro de un rango razonable (±65pt)
+                        if abs(detected_y - rect.y) <= 65.0:
+                            return detected_y
+    except Exception as e:
+        print(f">>> [AVISO AUTO-COORDENADAS]: {str(e)}")
+
+    return rect.y
+
 def _overlay_rect_with_text(
     reader: PdfReader,
     writer: PdfWriter,
@@ -266,9 +308,8 @@ def _overlay_rect_with_text(
     media = page.mediabox
     pw, ph = float(media.width), float(media.height)
 
-    # Ajuste dinámico de altura: compensa si el PDF viene en A4 (842pt) frente a Letter (792pt)
-    y_offset = (ph - 792.0) if abs(ph - 792.0) > 5.0 else 0.0
-    adj_y = rect.y + y_offset
+    # Calculamos la coordenada Y dinámica para 'DAP' (sobre 'FCA') y 'MSB LEON' (sobre 'Vegusa Maquinaria')
+    adj_y = _detect_dynamic_y(reader, page_index, rect, text)
 
     def draw_ops(c):
         if debug_outline:
