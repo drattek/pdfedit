@@ -51,7 +51,7 @@ BASE_DIR = Path(__file__).resolve().parent
 PLANTILLAS_DIR = BASE_DIR / "plantillas"
 
 # --- CONTROL DE VERSIONES ---
-VERSION = "2.20.5 - Detección Dinámica de Coordenadas (FCA / Vegusa Maquinaria) + Motor PyPDF2"
+VERSION = "2.20.6 - Detección Dinámica de Coordenadas (FCA / Vegusa Maquinaria) + Motor PyPDF2"
 print(f"\n{'='*40}")
 print(f" INICIANDO SERVICIO VEGUSA - VERSIÓN: {VERSION}")
 print(f" MODO: Producción n8n (Motor Ligero PyPDF2 + Cabeceras TCP Seguras)")
