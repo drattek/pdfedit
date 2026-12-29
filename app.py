@@ -51,7 +51,7 @@ BASE_DIR = Path(__file__).resolve().parent
 PLANTILLAS_DIR = BASE_DIR / "plantillas"
 
 # --- CONTROL DE VERSIONES ---
-VERSION = "2.20.5 - Detección Dinámica de Coordenadas (FCA / Vegusa Maquinaria) + Motor PyPDF2"
+VERSION = "2.20.7 - Firma Odoo + Motor PyPDF2"
 print(f"\n{'='*40}")
 print(f" INICIANDO SERVICIO VEGUSA - VERSIÓN: {VERSION}")
 print(f" MODO: Producción n8n (Motor Ligero PyPDF2 + Cabeceras TCP Seguras)")
@@ -987,7 +987,14 @@ def descargar_archivo(filepath: str):
 def generar_responsiva(req: ResponsivaReq):
     try:
         tipo = req.tipo_plantilla.lower().strip()
-        fecha_actual = datetime.now().strftime("%Y-%m-%d")
+        ahora = datetime.now()
+        fecha_actual = ahora.strftime("%Y-%m-%d")
+        meses_es = {
+            1: "Ene", 2: "Feb", 3: "Mar", 4: "Abr",
+            5: "May", 6: "Jun", 7: "Jul", 8: "Ago",
+            9: "Sep", 10: "Oct", 11: "Nov", 12: "Dic"
+        }
+        fecha_legible = f"{ahora.day:02d} {meses_es[ahora.month]} {ahora.year}"
         nombre_persona_limpio = normalizar_nombre(req.nombre_completo or "Empleado")
 
         if tipo == "cuenta":
@@ -1037,7 +1044,7 @@ def generar_responsiva(req: ResponsivaReq):
                   <td class="label">Correo:</td>
                   <td>{req.correo or ''}</td>
                   <td class="label">Fecha:</td>
-                  <td>{fecha_actual}</td>
+                  <td>{fecha_legible}</td>
                 </tr>
               </table>
 
@@ -1060,9 +1067,9 @@ def generar_responsiva(req: ResponsivaReq):
               <p>Manifiesto que he leído, comprendido y aceptado el contenido de esta carta responsiva; que conozco las obligaciones y restricciones aquí establecidas y que asumo el compromiso de cumplirlas.</p>
 
               <table class="firmas">
-                <tr><td>Nombre: __________________________________________________</td></tr>
-                <tr><td>Firma: ____________________________________________________</td></tr>
-                <tr><td>Fecha: ______________________</td></tr>
+                <tr><td><b>Nombre:</b> {req.nombre_completo or ''}</td></tr>
+                <tr><td><b>Firma:</b> ____________________________________________________</td></tr>
+                <tr><td><b>Fecha:</b> {fecha_legible}</td></tr>
               </table>
             </body>
             </html>
@@ -1118,7 +1125,7 @@ def generar_responsiva(req: ResponsivaReq):
             "correo": req.correo or "",
             "puesto": req.puesto or "",
             "departamento": req.departamento or "",
-            "fecha_documento": fecha_actual,
+            "fecha_documento": fecha_legible,
             "fecha_ingreso": req.fecha_ingreso or "",
             "fecha ingreso": req.fecha_ingreso or "",
             "marca": req.marca or "",
